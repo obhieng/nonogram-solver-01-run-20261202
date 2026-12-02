@@ -11,7 +11,7 @@ const U = 0, F = 1, E = 2;
 
 let work = 0; // solveLine calls in the current puzzle
 let over = false;
-const WORK_CAP = 1500000; // per puzzle, in line solves
+const WORK_CAP = 60000; // per puzzle, in line solves
 
 // Scratch (max line 70, max blocks ~35, max grid 70*70).
 const preF = new Int32Array(71), preE = new Int32Array(71);
@@ -349,7 +349,7 @@ function solve(p) {
   if (st !== 1) return grid;
   unk = unk2;
   if (process.env.DEBUG) console.error('root unk=' + unk + ' work=' + work);
-  runBP(p, grid, 30);
+  runBP(p, grid, 150);
   const r = dfs(p, grid, unk);
   if (r && verifyGrid(p, r)) return r;
   if (r && process.env.DEBUG) console.error('VERIFY FAILED — returning partial grid');

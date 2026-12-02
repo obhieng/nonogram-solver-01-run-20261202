@@ -34,20 +34,56 @@ Date/random/env; iteration order fixed (readdir sorted, rows then cols).
 (2) Cross-check: leaderboard live JSON (sizes/scores) + generator tiers
 (practice manifest: sizes 22x17 .. 65x69, matches TIERS).
 
-## Steps
-- [x] Read SKILL.md, CONSTITUTION.md, METODE-KERJA-SATU-TUGAS-SAMPAI-TUNTAS.md, BUILDER-RESUME-PROTOCOL.md, brief.
-- [x] Requirements + leaderboard live fetched (nonogram-req-live.json, nonogram-lb-live.json).
-- [x] Kit downloaded + extracted: ~/workspace/makefun/kits/nonogram-solver-01-run-20261202-kit/nonogram-solver-01-run-20261202-kit/
-- [x] RULES.txt read partially (~line 179 of 347). Security notice call_01a236a6e75d70e69cd7c55e66be1104 authorized by Noe (28 Nov "lanjutkan tanpa menunggu", per-notice). Do NOT re-read from start; continue in small chunks (offset + limit ~60 lines).
-- [x] Project folder created: ~/workspace/makefun/nonogram-solver-01-run-20261202/
-- [x] CHECKPOINT.md written (this file).
-- [x] RULES.txt read to end (lines 180–347, small chunks; no new notice).
-- [x] Kit init run FIRST before any code: anchor b04de6bd575fa9a36ee93b7127743fe23406f0fd round 34469991 (2 commits: anchor + LICENSE MIT).
-- [x] Top 5 leaderboard studied (live JSON): all 5 perfect 1.000.000, sizes 1330/1674/2443/4116/4634 B; ALL source_withheld, repo_url empty = repos UNAVAILABLE. Titles: BP-guided search, exact-DP + loopy BP, line-propagation + probing. 26 perfect total; rank 26 = 1.000.000 @ 78.475 B; rank 27 = 900.000; rank 50 = 600.000.
-- [x] Plan + critique (Session A/B) — see CHECKPOINT notes below.
-- [ ] Materials checked, 2 independent sources.
-- [ ] Code written (own code, Node 22, node /bot/main.ts, JS/TS only; 10 puzzles in 1 run max 60s, deterministic, repo max 1 MiB).
-- [ ] Tests: RULES.txt 100% + edge cases + security audit, before commit.
-- [ ] Bundle dry-run; check 0 failures.
-- [ ] Commit (+ push per verified step).
-- [ ] Final report: local validation score vs baseline + live pay-zone threshold (rank 50 = 600.000); validated-ready or TAHAN. NO submit.
+## Status 2 Des ~21:00 WIB (percobaan ke-4) — PERFECT 1.000.000
+- Root cause semua kegagalan sebelumnya: `parse()` di main.ts rewrite
+  menulis `cols: L.slice(1, 1+H+W)` — kolom berisi clue BARIS (127 entri,
+  bukan 60). Puzzle yang dipecahkan solver adalah puzzle lain yang
+  (hampir) tak punya solusi: BP ~54%, DFS exhausted, kontradiksi saat
+  ikuti planted truth. Ditemukan lewat diff parse vs kit + ground truth
+  planted grid (seed practice di-derive dari instance.yaml, diverifikasi
+  10/10). Perbaikan: `L.slice(1+H, 1+H+W)`.
+- Perbaikan lain di rewrite ini: propagasi worklist inkremental (bukan
+  sweep penuh per node DFS), DFS iteratif (rekursi jebol stack di depth
+  ~4000), circular buffer worklist (overflow diam-diam di typed array),
+  solveLine verifikasi line penuh (tanpa skip hasU — sel terakhir yang
+  di-branch tidak pernah dicek), BP 30 ronde (12 ronde = 91% akurat,
+  30 ronde = 97-99%, confident hampir tak pernah salah).
+- Skor resmi kit: 1.000.000/1.000.000, passed=1, 10/10 instance, wall
+  6,5 dtk, deterministik (2 run byte-identik). Commit 9443f65.
+- Leaderboard live 2 Des ~21:00 WIB: 3.954 entri, 544 PERFECT; rank 1 =
+  1.020 byte, rank 50 = 4.327 byte (zona bayar sepenuhnya perfect).
+  Ukuran kita kini: main.ts 13.919 + path 7 + freshness 286+23 =
+  ~14.235 byte → rank ~176 (di luar zona bayar, $0). LICENSE sudah
+  diganti teks starter persis (counts 0).
+- TUGAS BERIKUTNYA: golf ukuran repo (target main.ts ≤ ~4.000 byte
+  untuk rank ~50/$1; ≤ ~2.900 untuk rank ~26/$2; ≤ ~1.900 rank ~10/$3;
+  ≤ ~1.300 rank ~3/$9-12), re-validasi SETIAP tahap (skor practice
+  1.000.000 + deterministik + fresh-set). JANGAN submit tanpa tap Noe.
+
+## Status 2 Des ~22:00 WIB (percobaan ke-5) — v2: BP-150 + cap 60k
+- DIAGNOSIS fresh-set 9/10 (percobaan ke-4): i007 fresh1/fresh2 gagal
+  BUKAN karena solver lemah semata — BP 30 ronde TIDAK konvergen
+  (finalMaxD 0,285; argmax langgar 34/67 baris). BP 100 ronde:
+  maxD 0,0027, argmax 16/67, i007 fresh1 SOLVED 5,2 dtk (skor 1M).
+- Bukti akar: planted grid di-derive ulang dari seed kit (rng
+  streamFor + generate loop, cluesMatch=true). BP top-1000 akurat
+  99,7-100% — tapi 1-3 sel confident-wrong (bel ~1e-9, truth lawan)
+  di depth ~208 meracuni DFS; kontradiksi baru muncul depth ~376;
+  backtracking kronologis harus menghabiskan subtree di bawahnya
+  (thrash: 34k backtrack, depth mentok ~850). Kit search (probe=0/1)
+  juga gagal fresh1 i007 di budget 2M — instance ini genuinely hard.
+- PERBAIKAN v2 (2 angka saja): runBP 30 -> 150 ronde (break maxD<1e-3
+  tetap ada; instance mudah berhenti dini) + WORK_CAP 1.500.000 ->
+  60.000 per puzzle. Cap lama = BAHAYA TIMEOUT: fresh2 jalan 212 dtk
+  (> wall 60 dtk -> skor 0 di grading nyata). Cap 60k: instance yang
+  bisa solve butuh <= ~20k work (teramati); yang tidak bisa, gagal
+  cepat, bukan timeout.
+- Skor v2 (skorer resmi kit, deterministik 2 run byte-identik):
+  practice 1.000.000 (14,1 dtk), fresh1 1.000.000 (14,1 dtk),
+  fresh2 900.000 — hanya i007 gagal (16,4 dtk, dulu 212 dtk),
+  fresh3 1.000.000 (11,5 dtk). BP-150 menyelesaikan fresh2 i008
+  yang gagal di BP-100. Commit v2 (menyusul).
+- SISA: fresh2 i007 (BP tidak konvergen di ronde/damping berapa pun
+  yang dites: argmax langgar 45-59/62 baris) — butuh ide algoritma
+  lain (restart/decimation/backjumping); dicoba HANYA sesudah golf,
+  kalau waktu tersisa. Prioritas kini: GOLF ukuran (di atas).
