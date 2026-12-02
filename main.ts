@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import { join } from 'node:path';
 const I = process.env.MAKEFUN_INPUT_DIR ?? '/input';
 const O = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
-const e = Math.exp, l = Math.log;
+const e = Math.exp, l = Math.log, z = 1e-9;
 let work = 0, over = false, W = 0, H = 0, R = null, C = null;
 const aF = new Int32Array(71), aE = new Int32Array(71);
 const fw = new Float64Array(36 * 71), bw = new Float64Array(36 * 72);
@@ -13,41 +13,38 @@ const lr = new Float64Array(4900), lc = new Float64Array(4900), be = new Float64
 const pr = new Float64Array(70), po = new Float64Array(70);
 const qq = new Int32Array(256), iq = new Uint8Array(200);
 let qh = 0, qt = 0;
-const lg = p => { if (p < 1e-9) p = 1e-9; else if (p > 1 - 1e-9) p = 1 - 1e-9; return l(p / (1 - p)); };
+const lg = p => { p = p < z ? z : p > 1 - z ? 1 - z : p; return l(p / (1 - p)); };
 function ps(t) {
-  const L = t.trim().split('\n'), wh = L[0].split(' ').map(Number);
-  W = wh[0]; H = wh[1];
+  const L = t.trim().split('\n');
+  [W, H] = L[0].split(' ').map(Number);
   const cl = s => (s.trim() === '0' ? [] : s.trim().split(' ').map(Number));
   R = L.slice(1, 1 + H).map(cl); C = L.slice(1 + H, 1 + H + W).map(cl);
 }
-function sl(li, cl) {
-  const L = li.length, k = cl.length;
-  work++;
-  fw.fill(0, 0, (k + 1) * (L + 1)); bw.fill(0, 0, (k + 1) * (L + 2));
+function fd(li, cl, T) {
+  const L = li.length, k = cl.length, W1 = L + 1;
+  aF[0] = 0; aE[0] = 0;
   for (let i = 0; i < L; i++) { aF[i + 1] = aF[i] + (li[i] === 1 ? 1 : 0); aE[i + 1] = aE[i] + (li[i] === 2 ? 1 : 0); }
-  const W1 = L + 1;
-  for (let i = 0; i <= L; i++) fw[i] = aF[i] === 0 ? 1 : 0;
+  for (let i = 0; i <= L; i++) T[i] = !aF[i] ? 1 : 0;
   for (let j = 1; j <= k; j++) {
-    const n = cl[j - 1], b0 = j * W1, p0 = (j - 1) * W1;
+    const n = cl[j - 1], b = j * W1, p = (j - 1) * W1;
+    T[b] = 0;
     for (let i = 1; i <= L; i++) {
-      let ok = fw[b0 + i - 1] === 1 && li[i - 1] !== 1;
+      let o = T[b + i - 1] === 1 && li[i - 1] !== 1;
       const s = i - n;
-      if (!ok && s >= 0 && aE[i] - aE[s] === 0) ok = j === 1 ? fw[s] === 1 : s >= 1 && li[s - 1] !== 1 && fw[p0 + s - 1] === 1;
-      fw[b0 + i] = ok ? 1 : 0;
+      if (!o && s >= 0 && aE[i] - aE[s] === 0) o = j === 1 ? T[s] === 1 : s >= 1 && li[s - 1] !== 1 && T[p + s - 1] === 1;
+      T[b + i] = o ? 1 : 0;
     }
   }
+}
+function sl(li, cl) {
+  const L = li.length, k = cl.length, W1 = L + 1;
+  work++;
+  fd(li, cl, fw);
   if (fw[k * W1 + L] !== 1) return false;
-  const W2 = L + 2;
-  for (let i = 0; i <= L; i++) bw[k * W2 + i] = aF[L] - aF[i] === 0 ? 1 : 0;
-  for (let j = k - 1; j >= 0; j--) {
-    const n = cl[j], b0 = j * W2;
-    for (let i = L - 1; i >= 0; i--) {
-      let ok = li[i] !== 1 && bw[b0 + i + 1] === 1;
-      const en = i + n;
-      if (!ok && en <= L && aE[en] - aE[i] === 0) ok = j === k - 1 ? bw[k * W2 + en] === 1 : en < L && li[en] !== 1 && bw[(j + 1) * W2 + en + 1] === 1;
-      bw[b0 + i] = ok ? 1 : 0;
-    }
-  }
+  for (let i = 0; i < L; i++) ou[i] = li[L - 1 - i];
+  for (let j = 0; j < k; j++) mk[j] = cl[k - 1 - j];
+  fd(ou.subarray(0, L), mk.subarray(0, k), bw);
+  for (let i = 0; i < L; i++) aE[i + 1] = aE[i] + (li[i] === 2 ? 1 : 0);
   for (let i = 0; i <= L; i++) mk[i] = 0;
   for (let j = 0; j < k; j++) {
     const n = cl[j];
@@ -56,7 +53,7 @@ function sl(li, cl) {
       const en = s + n;
       const lf = j === 0 ? fw[s] === 1 : s >= 1 && li[s - 1] !== 1 && fw[j * W1 + s - 1] === 1;
       if (!lf) continue;
-      const rt = j === k - 1 ? bw[k * W2 + en] === 1 : en < L && li[en] !== 1 && bw[(j + 1) * W2 + en + 1] === 1;
+      const rt = j === k - 1 ? bw[L - en] === 1 : en < L && li[en] !== 1 && bw[(k - j - 1) * W1 + L - en - 1] === 1;
       if (!rt) continue;
       mk[s]++; mk[en]--;
     }
@@ -66,53 +63,48 @@ function sl(li, cl) {
     rn += mk[x];
     if (li[x] !== 0) { ou[x] = li[x]; continue; }
     let ce = false;
-    for (let j = 0; j <= k; j++) if (fw[j * W1 + x] === 1 && bw[j * W2 + x + 1] === 1) { ce = true; break; }
+    for (let j = 0; j <= k; j++) if (fw[j * W1 + x] === 1 && bw[(k - j) * W1 + L - x - 1] === 1) { ce = true; break; }
     const cf = rn > 0;
     if (!ce && !cf) return false;
     ou[x] = ce && cf ? 0 : cf ? 1 : 2;
   }
   return true;
 }
-function wm(li, cl, prr, oP) {
-  const L = li.length, k = cl.length;
-  work++;
-  fw.fill(0, 0, (k + 1) * (L + 1)); bw.fill(0, 0, (k + 1) * (L + 2));
-  lw[0] = 0; le[0] = 0;
+function wd(li, cl, prr, T) {
+  const L = li.length, k = cl.length, W1 = L + 1;
+  lw[0] = 0; le[0] = 0; aF[0] = 0; aE[0] = 0;
   for (let i = 0; i < L; i++) {
     let w = prr[i];
-    if (w < 1e-9) w = 1e-9; else if (w > 1 - 1e-9) w = 1 - 1e-9;
+    w = w < z ? z : w > 1 - z ? 1 - z : w;
     lw[i + 1] = lw[i] + l(w); le[i + 1] = le[i] + l(1 - w);
     aF[i + 1] = aF[i] + (li[i] === 1 ? 1 : 0); aE[i + 1] = aE[i] + (li[i] === 2 ? 1 : 0);
   }
-  const W1 = L + 1;
-  for (let i = 0; i <= L; i++) fw[i] = aF[i] === 0 ? e(le[i] - le[0]) : 0;
+  for (let i = 0; i <= L; i++) T[i] = !aF[i] ? e(le[i] - le[0]) : 0;
   for (let j = 1; j <= k; j++) {
-    const n = cl[j - 1], b0 = j * W1;
+    const n = cl[j - 1], b = j * W1;
+    T[b] = 0;
     for (let i = 1; i <= L; i++) {
-      let v = li[i - 1] !== 1 ? (1 - prr[i - 1]) * fw[b0 + i - 1] : 0;
+      let v = li[i - 1] !== 1 ? (1 - prr[i - 1]) * T[b + i - 1] : 0;
       const s = i - n;
-      if (s >= 0 && aE[i] - aE[s] === 0) v += e(lw[i] - lw[s]) * (j === 1 ? fw[s] : s >= 1 && li[s - 1] !== 1 ? (1 - prr[s - 1]) * fw[(j - 1) * W1 + s - 1] : 0);
-      fw[b0 + i] = v;
+      if (s >= 0 && aE[i] - aE[s] === 0) v += e(lw[i] - lw[s]) * (j === 1 ? T[s] : s >= 1 && li[s - 1] !== 1 ? (1 - prr[s - 1]) * T[(j - 1) * W1 + s - 1] : 0);
+      T[b + i] = v;
     }
   }
+}
+function wm(li, cl, prr, oP) {
+  const L = li.length, k = cl.length, W1 = L + 1;
+  work++;
+  wd(li, cl, prr, fw);
   const T = fw[k * W1 + L];
   if (T === 0) return false;
-  const W2 = L + 2;
-  for (let i = 0; i <= L; i++) bw[k * W2 + i] = aF[L] - aF[i] === 0 ? e(le[L] - le[i]) : 0;
-  for (let j = k - 1; j >= 0; j--) {
-    const n = cl[j], b0 = j * W2;
-    for (let i = L - 1; i >= 0; i--) {
-      let v = li[i] !== 1 ? (1 - prr[i]) * bw[b0 + i + 1] : 0;
-      const en = i + n;
-      if (en <= L && aE[en] - aE[i] === 0) v += e(lw[en] - lw[i]) * (j === k - 1 ? bw[k * W2 + en] : en < L && li[en] !== 1 ? (1 - prr[en]) * bw[(j + 1) * W2 + en + 1] : 0);
-      bw[b0 + i] = v;
-    }
-  }
+  for (let i = 0; i < L; i++) { ou[i] = li[L - 1 - i]; po[i] = prr[L - 1 - i]; }
+  for (let j = 0; j < k; j++) mk[j] = cl[k - 1 - j];
+  wd(ou.subarray(0, L), mk.subarray(0, k), po.subarray(0, L), bw);
   for (let x = 0; x < L; x++) {
     if (li[x] === 1) { oP[x] = 1; continue; }
     if (li[x] === 2) { oP[x] = 0; continue; }
     let pe = 0;
-    for (let j = 0; j <= k; j++) pe += fw[j * W1 + x] * bw[j * W2 + x + 1];
+    for (let j = 0; j <= k; j++) pe += fw[j * W1 + x] * bw[(k - j) * W1 + L - x - 1];
     oP[x] = 1 - (1 - prr[x]) * pe / T;
   }
   return true;
@@ -204,7 +196,6 @@ function sv() {
   for (let y = 0; y < H; y++) ph(y);
   for (let x = 0; x < W; x++) ph(128 + x);
   const [s0, u2] = pg(g, unk);
-  if (s0 === 0) return g;
   if (s0 !== 1) return g;
   bp(g, 150);
   const rr = df(g, u2);
