@@ -1,5 +1,4 @@
 import * as fs from 'node:fs';
-import { join } from 'node:path';
 const I = process.env.MAKEFUN_INPUT_DIR ?? '/input';
 const O = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 const e = Math.exp, l = Math.log, z = 1e-9;
@@ -13,18 +12,17 @@ const lr = new Float64Array(4900), lc = new Float64Array(4900), be = new Float64
 const pr = new Float64Array(70), po = new Float64Array(70);
 const qq = new Int32Array(256), iq = new Uint8Array(200);
 let qh = 0, qt = 0;
-const lg = p => { p = p < z ? z : p > 1 - z ? 1 - z : p; return l(p / (1 - p)); };
 function ps(t) {
   const L = t.trim().split('\n');
   [W, H] = L[0].split(' ').map(Number);
-  const cl = s => (s.trim() === '0' ? [] : s.trim().split(' ').map(Number));
+  const cl = s => (s = s.trim()) === '0' ? [] : s.split(' ').map(Number);
   R = L.slice(1, 1 + H).map(cl); C = L.slice(1 + H, 1 + H + W).map(cl);
 }
 function fd(li, cl, T) {
   const L = li.length, k = cl.length, W1 = L + 1;
-  aF[0] = 0; aE[0] = 0;
+  aF[0] = aE[0] = 0;
   for (let i = 0; i < L; i++) { aF[i + 1] = aF[i] + (li[i] === 1 ? 1 : 0); aE[i + 1] = aE[i] + (li[i] === 2 ? 1 : 0); }
-  for (let i = 0; i <= L; i++) T[i] = !aF[i] ? 1 : 0;
+  for (let i = 0; i <= L; i++) T[i] = +!aF[i];
   for (let j = 1; j <= k; j++) {
     const n = cl[j - 1], b = j * W1, p = (j - 1) * W1;
     T[b] = 0;
@@ -45,7 +43,7 @@ function sl(li, cl) {
   for (let j = 0; j < k; j++) mk[j] = cl[k - 1 - j];
   fd(ou.subarray(0, L), mk.subarray(0, k), bw);
   for (let i = 0; i < L; i++) aE[i + 1] = aE[i] + (li[i] === 2 ? 1 : 0);
-  for (let i = 0; i <= L; i++) mk[i] = 0;
+  mk.fill(0, 0, L + 1);
   for (let j = 0; j < k; j++) {
     const n = cl[j];
     for (let s = 0; s + n <= L; s++) {
@@ -72,14 +70,14 @@ function sl(li, cl) {
 }
 function wd(li, cl, prr, T) {
   const L = li.length, k = cl.length, W1 = L + 1;
-  lw[0] = 0; le[0] = 0; aF[0] = 0; aE[0] = 0;
+  lw[0] = le[0] = aF[0] = aE[0] = 0;
   for (let i = 0; i < L; i++) {
     let w = prr[i];
     w = w < z ? z : w > 1 - z ? 1 - z : w;
     lw[i + 1] = lw[i] + l(w); le[i + 1] = le[i] + l(1 - w);
     aF[i + 1] = aF[i] + (li[i] === 1 ? 1 : 0); aE[i + 1] = aE[i] + (li[i] === 2 ? 1 : 0);
   }
-  for (let i = 0; i <= L; i++) T[i] = !aF[i] ? e(le[i] - le[0]) : 0;
+  for (let i = 0; i <= L; i++) T[i] = aF[i] ? 0 : e(le[i]);
   for (let j = 1; j <= k; j++) {
     const n = cl[j - 1], b = j * W1;
     T[b] = 0;
@@ -116,7 +114,7 @@ function pg(g, unk) {
     if (work > 6e4) { over = true; cq(); return [3, unk]; }
     const id = qq[qh++ & 255];
     iq[id] = 0;
-    const d = id >= 128, i = d ? id - 128 : id, B = d ? cb : rb, CL = d ? C : R, LN = d ? H : W;
+    const d = id >> 7, i = id & 127, B = d ? cb : rb, CL = d ? C : R, LN = d ? H : W;
     for (let k = 0; k < LN; k++) B[k] = g[d ? k * W + i : i * W + k];
     if (!sl(B.subarray(0, LN), CL[i])) { cq(); return [2, unk]; }
     for (let k = 0; k < LN; k++) {
@@ -125,7 +123,7 @@ function pg(g, unk) {
     }
     if (work > 6e4) { over = true; cq(); return [3, unk]; }
   }
-  return [unk === 0 ? 0 : 1, unk];
+  return [+(unk > 0), unk];
 }
 function bp(g, Rr) {
   const N = W * H;
@@ -140,8 +138,9 @@ function bp(g, Rr) {
         for (let k = 0; k < LN; k++) {
           const cl = d ? k * W + o : o * W + k;
           if (g[cl] !== 0) continue;
-          const d2 = lg(po[k]) - S[cl];
-          T[cl] = 0.5 * T[cl] + 0.5 * (d2 > 14 ? 14 : d2 < -14 ? -14 : d2);
+          let p = po[k]; p = p < z ? z : p > 1 - z ? 1 - z : p;
+          const d2 = l(p / (1 - p)) - S[cl];
+          T[cl] = (T[cl] + (d2 > 14 ? 14 : d2 < -14 ? -14 : d2)) / 2;
         }
       }
     }
@@ -191,7 +190,7 @@ function df(g0, u0) {
 }
 function sv() {
   const g = new Int8Array(W * H);
-  work = 0; over = false; lr.fill(0); lc.fill(0); be.fill(0.5);
+  work = 0; over = false; lr.fill(0); lc.fill(0); be.fill(.5);
   let unk = W * H;
   for (let y = 0; y < H; y++) ph(y);
   for (let x = 0; x < W; x++) ph(128 + x);
@@ -203,7 +202,7 @@ function sv() {
   return g;
 }
 for (const id of fs.readdirSync(I).sort()) {
-  ps(fs.readFileSync(join(I, id, 'puzzle.txt'), 'utf8'));
+  ps(fs.readFileSync(I + '/' + id + '/puzzle.txt', 'utf8'));
   const g = sv();
   const rows = [];
   for (let y = 0; y < H; y++) {
@@ -211,6 +210,6 @@ for (const id of fs.readdirSync(I).sort()) {
     for (let x = 0; x < W; x++) s += g[y * W + x] === 1 ? '#' : '.';
     rows.push(s);
   }
-  fs.mkdirSync(join(O, id), { recursive: true });
-  fs.writeFileSync(join(O, id, 'solution.txt'), rows.join('\n') + '\n');
+  fs.mkdirSync(O + '/' + id, { recursive: true });
+  fs.writeFileSync(O + '/' + id + '/solution.txt', rows.join('\n') + '\n');
 }
